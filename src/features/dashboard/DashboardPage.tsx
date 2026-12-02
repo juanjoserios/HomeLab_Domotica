@@ -4,14 +4,24 @@ import {
 } from './dashboard.data'
 
 import { useTelemetry } from '../../app/providers/useTelemetry'
+
+import {
+  getValidMeasurements,
+  calculateDashboardMetrics,
+} from '../../application/use-cases/calculateDashboardMetrics'
+
 import './dashboard.css'
 
 function DashboardPage() {
   const { measurements } = useTelemetry()
 
-  const validMeasurements = measurements.filter(
-    (measurement) => measurement.quality === 'VALID',
-  )
+  const validMeasurements = getValidMeasurements(measurements)
+
+  const {
+    averageTemperature,
+    averageHumidity,
+    electricConsumption,
+  } = calculateDashboardMetrics(validMeasurements)
 
   function getRoomMeasurement(
     roomId: string,
@@ -24,41 +34,11 @@ function DashboardPage() {
     )
   }
 
-  const temperatureMeasurements = validMeasurements.filter(
-    (measurement) => measurement.type === 'TEMPERATURE',
-  )
-
-  const humidityMeasurements = validMeasurements.filter(
-    (measurement) => measurement.type === 'HUMIDITY',
-  )
-
-  const powerMeasurement = validMeasurements.find(
-    (measurement) => measurement.type === 'POWER',
-  )
-
-  const averageTemperature =
-    temperatureMeasurements.length > 0
-      ? temperatureMeasurements.reduce(
-          (total, measurement) => total + measurement.value,
-          0,
-        ) / temperatureMeasurements.length
-      : null
-
-  const averageHumidity =
-    humidityMeasurements.length > 0
-      ? humidityMeasurements.reduce(
-          (total, measurement) => total + measurement.value,
-          0,
-        ) / humidityMeasurements.length
-      : null
-
-  const electricConsumption = powerMeasurement
-    ? powerMeasurement.value / 1000
-    : null
-
-  const activeDevices = devices.filter(
+  const powerDevices = devices.filter(
     (device) => device.state === 'on',
-  ).length
+  )
+
+  const activeDevices = powerDevices.length
 
   const overviewMetrics = [
     {
