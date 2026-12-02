@@ -6,7 +6,11 @@ type Listener = (measurement: Measurement) => void;
 class SimulatedTelemetryAdapter implements TelemetrySource {
   private listeners = new Set<Listener>();
   private intervalId: ReturnType<typeof setInterval> | null = null;
-  private measurements: Measurement[] = this.createInitialMeasurements();
+  private readonly initialMeasurements: Measurement[] =
+    this.createInitialMeasurements();
+
+  private measurements: Measurement[] = this.initialMeasurements;
+
   private tick = 0;
 
   subscribe(listener: Listener): () => void {
@@ -52,11 +56,19 @@ class SimulatedTelemetryAdapter implements TelemetrySource {
 
     const now = new Date().toISOString();
 
-    this.measurements = this.measurements.map((measurement, index) => {
-      const variation = Math.sin(this.tick * 0.35 + index) * 0.15;
+    this.measurements = this.initialMeasurements.map((measurement, index) => {
+      const amplitude =
+        measurement.type === "TEMPERATURE"
+          ? 0.3
+          : measurement.type === "HUMIDITY"
+            ? 2
+            : measurement.type === "POWER"
+              ? 50
+              : 0;
 
-      const precision =
-        measurement.type === "HUMIDITY" || measurement.type === "POWER" ? 0 : 1;
+      const variation = Math.sin(this.tick * 0.35 + index) * amplitude;
+
+      const precision = measurement.type === "TEMPERATURE" ? 1 : 0;
 
       const value = Number((measurement.value + variation).toFixed(precision));
 
