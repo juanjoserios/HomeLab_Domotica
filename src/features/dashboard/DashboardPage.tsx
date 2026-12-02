@@ -1,5 +1,4 @@
 import {
-  dashboardMetrics,
   rooms,
   devices,
 } from './dashboard.data'
@@ -10,16 +9,87 @@ import './dashboard.css'
 function DashboardPage() {
   const { measurements } = useTelemetry()
 
+  const validMeasurements = measurements.filter(
+    (measurement) => measurement.quality === 'VALID',
+  )
+
   function getRoomMeasurement(
     roomId: string,
     type: 'TEMPERATURE' | 'HUMIDITY',
   ) {
-    return measurements.find(
+    return validMeasurements.find(
       (measurement) =>
         measurement.spaceIdAtMeasurement === roomId &&
         measurement.type === type,
     )
   }
+
+  const temperatureMeasurements = validMeasurements.filter(
+    (measurement) => measurement.type === 'TEMPERATURE',
+  )
+
+  const humidityMeasurements = validMeasurements.filter(
+    (measurement) => measurement.type === 'HUMIDITY',
+  )
+
+  const powerMeasurement = validMeasurements.find(
+    (measurement) => measurement.type === 'POWER',
+  )
+
+  const averageTemperature =
+    temperatureMeasurements.length > 0
+      ? temperatureMeasurements.reduce(
+          (total, measurement) => total + measurement.value,
+          0,
+        ) / temperatureMeasurements.length
+      : null
+
+  const averageHumidity =
+    humidityMeasurements.length > 0
+      ? humidityMeasurements.reduce(
+          (total, measurement) => total + measurement.value,
+          0,
+        ) / humidityMeasurements.length
+      : null
+
+  const electricConsumption = powerMeasurement
+    ? powerMeasurement.value / 1000
+    : null
+
+  const activeDevices = devices.filter(
+    (device) => device.state === 'on',
+  ).length
+
+  const overviewMetrics = [
+    {
+      id: 'average-temperature',
+      label: 'Temperatura interior',
+      value: averageTemperature?.toFixed(1) ?? '--',
+      unit: '°C',
+      detail: 'Promedio del hogar',
+    },
+    {
+      id: 'average-humidity',
+      label: 'Humedad interior',
+      value: averageHumidity?.toFixed(0) ?? '--',
+      unit: '%',
+      detail: 'Nivel promedio del hogar',
+    },
+    {
+      id: 'electric-consumption',
+      label: 'Consumo eléctrico',
+      value: electricConsumption?.toFixed(2) ?? '--',
+      unit: 'kW',
+      detail: 'Potencia instantánea',
+    },
+    {
+      id: 'active-devices',
+      label: 'Dispositivos activos',
+      value: String(activeDevices),
+      unit: '/ 12',
+      detail: 'Dispositivos conectados',
+    },
+  ]
 
   return (
     <main className="dashboard">
@@ -46,7 +116,7 @@ function DashboardPage() {
         </div>
 
         <div className="overview-grid">
-          {dashboardMetrics.map((metric) => (
+          {overviewMetrics.map((metric) => (
             <article className="overview-card" key={metric.id}>
               <span className="card-label">{metric.label}</span>
 
