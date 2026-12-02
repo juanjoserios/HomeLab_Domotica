@@ -1,0 +1,152 @@
+import {
+  dashboardMetrics,
+  rooms,
+  devices,
+} from './dashboard.data'
+
+import { useTelemetry } from '../../app/providers/useTelemetry'
+import './dashboard.css'
+
+function DashboardPage() {
+  const { measurements } = useTelemetry()
+
+  function getRoomMeasurement(
+    roomId: string,
+    type: 'TEMPERATURE' | 'HUMIDITY',
+  ) {
+    return measurements.find(
+      (measurement) =>
+        measurement.spaceIdAtMeasurement === roomId &&
+        measurement.type === type,
+    )
+  }
+
+  return (
+    <main className="dashboard">
+      <header className="dashboard-header">
+        <div>
+          <span className="eyebrow">HOMELAB / SMART HOME</span>
+          <h1>Mi hogar</h1>
+          <p>Panel general de monitoreo y control</p>
+        </div>
+
+        <div className="header-status">
+          <span className="status-indicator" />
+          <span>Sistema operativo</span>
+          <span className="simulation-label">SIMULACIÓN</span>
+        </div>
+      </header>
+
+      <section className="dashboard-overview">
+        <div className="section-heading">
+          <div>
+            <h2>Resumen general</h2>
+            <p>Estado actual de tu hogar</p>
+          </div>
+        </div>
+
+        <div className="overview-grid">
+          {dashboardMetrics.map((metric) => (
+            <article className="overview-card" key={metric.id}>
+              <span className="card-label">{metric.label}</span>
+
+              <strong>
+                {metric.value}
+                {metric.unit && <small>{metric.unit}</small>}
+              </strong>
+
+              <span className="card-detail">{metric.detail}</span>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="dashboard-content">
+        <div className="section-heading">
+          <div>
+            <h2>Ambientes</h2>
+            <p>Monitoreo por espacio</p>
+          </div>
+        </div>
+
+        <div className="rooms-grid">
+          {rooms.map((room) => {
+            const temperature = getRoomMeasurement(
+              room.id,
+              'TEMPERATURE',
+            )
+
+            const humidity = getRoomMeasurement(
+              room.id,
+              'HUMIDITY',
+            )
+
+            return (
+              <article className="room-card" key={room.id}>
+                <span className="room-icon">{room.icon}</span>
+
+                <div>
+                  <h3>{room.name}</h3>
+                  <p>
+                    Temperatura{' '}
+                    {temperature
+                      ? `${temperature.value}${temperature.unit}`
+                      : '--'}
+                    {' · '}
+                    Humedad{' '}
+                    {humidity
+                      ? `${humidity.value}${humidity.unit}`
+                      : '--'}
+                  </p>
+                </div>
+
+                <span className="room-status">
+                  {room.status === 'normal'
+                    ? 'Normal'
+                    : room.status === 'warning'
+                      ? 'Atención'
+                      : 'Crítico'}
+                </span>
+              </article>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className="dashboard-content">
+        <div className="section-heading">
+          <div>
+            <h2>Dispositivos</h2>
+            <p>Estado de los equipos del hogar</p>
+          </div>
+        </div>
+
+        <div className="devices-grid">
+          {devices.map((device) => (
+            <article className="device-card" key={device.id}>
+              <span className="device-icon">{device.icon}</span>
+
+              <div>
+                <h3>{device.name}</h3>
+                <p>
+                  {device.roomName} · {device.category}
+                </p>
+              </div>
+
+              <span className={`device-state device-${device.state}`}>
+                {device.state === 'on' ? 'Encendido' : 'Apagado'}
+              </span>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <footer className="dashboard-footer">
+        <span>HomeLab Smart Home</span>
+        <span>V1 · Datos simulados</span>
+      </footer>
+    </main>
+  )
+}
+
+export default DashboardPage

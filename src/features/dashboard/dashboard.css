@@ -1,0 +1,218 @@
+.dashboard {
+  width: min(100% - 64px, 1440px);
+  margin: 0 auto;
+  padding: 48px 0;
+}
+
+.dashboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 48px;
+}
+
+.eyebrow {
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+
+.dashboard-header h1 {
+  margin: 12px 0 6px;
+  font-size: clamp(30px, 4vw, 42px);
+  letter-spacing: -1.5px;
+}
+
+.dashboard-header p,
+.section-heading p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.header-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.status-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-success);
+  box-shadow: 0 0 12px var(--color-success);
+}
+
+.simulation-label {
+  padding: 6px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  color: var(--color-warning);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.dashboard-overview,
+.dashboard-content {
+  margin-bottom: 42px;
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.section-heading h2 {
+  margin: 0 0 5px;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+
+.section-heading p {
+  font-size: 12px;
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.overview-card,
+.room-card,
+.device-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.overview-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 145px;
+  padding: 22px;
+}
+
+.card-label {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.overview-card strong {
+  margin: 15px 0 7px;
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+
+.overview-card strong small {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.card-detail {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.rooms-grid,
+.devices-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.room-card,
+.device-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 19px;
+}
+
+.room-icon,
+.device-icon {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--color-surface-elevated);
+  font-size: 20px;
+}
+
+.room-card h3,
+.device-card h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.room-card p,
+.device-card p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.room-status,
+.device-state {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 11px;
+}
+
+.room-status,
+.device-on {
+  color: var(--color-success);
+}
+
+.device-off {
+  color: var(--color-text-muted);
+}
+
+.dashboard-footer {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 22px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard {
+    width: min(100% - 32px, 1440px);
+    padding: 28px 0;
+  }
+
+  .dashboard-header {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-bottom: 34px;
+  }
+
+  .rooms-grid,
+  .devices-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .room-card,
+  .device-card {
+    padding: 15px;
+  }
+}
