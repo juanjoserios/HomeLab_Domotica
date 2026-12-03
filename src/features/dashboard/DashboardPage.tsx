@@ -1,19 +1,29 @@
 import {
   rooms,
-  devices,
+  devicePresentation,
 } from './dashboard.data'
 
 import { useTelemetry } from '../../app/providers/useTelemetry'
+import { useDevices } from '../../app/providers/useDevices'
 
 import {
   getValidMeasurements,
   calculateDashboardMetrics,
 } from '../../application/use-cases/calculateDashboardMetrics'
 
+import DeviceCard from '../devices/DeviceCard'
+
 import './dashboard.css'
 
 function DashboardPage() {
   const { measurements } = useTelemetry()
+
+  const {
+    devices,
+    isLoading: devicesLoading,
+    error: deviceError,
+    setPowerState,
+  } = useDevices()
 
   const validMeasurements = getValidMeasurements(measurements)
 
@@ -34,11 +44,13 @@ function DashboardPage() {
     )
   }
 
-  const powerDevices = devices.filter(
-    (device) => device.state === 'on',
-  )
-
-  const activeDevices = powerDevices.length
+  const activeDevices = devices.filter((device) =>
+    device.capabilities.some(
+      (capability) =>
+        capability.type === 'POWER_SWITCH' &&
+        capability.state === 'ON',
+    ),
+  ).length
 
   const overviewMetrics = [
     {
@@ -65,9 +77,9 @@ function DashboardPage() {
     {
       id: 'active-devices',
       label: 'Dispositivos activos',
-      value: String(activeDevices),
-      unit: '/ 12',
-      detail: 'Dispositivos conectados',
+      value: devicesLoading ? '--' : String(activeDevices),
+      unit: devicesLoading ? '' : `/ ${devices.length}`,
+      detail: 'Dispositivos registrados',
     },
   ]
 
@@ -167,33 +179,51 @@ function DashboardPage() {
         <div className="section-heading">
           <div>
             <h2>Dispositivos</h2>
-            <p>Estado de los equipos del hogar</p>
+            <p>Estado y control de los equipos del hogar</p>
           </div>
         </div>
 
-        <div className="devices-grid">
-          {devices.map((device) => (
-            <article className="device-card" key={device.id}>
-              <span className="device-icon">{device.icon}</span>
+        {deviceError && (
+          <p className="card-detail" role="alert">
+            Error de control: {deviceError}
+          </p>
+        )}
 
-              <div>
-                <h3>{device.name}</h3>
-                <p>
-                  {device.roomName} · {device.category}
-                </p>
-              </div>
+        {devicesLoading ? (
+          <p className="card-detail">
+            Cargando dispositivos...
+          </p>
+        ) : devices.length === 0 ? (
+          <p className="card-detail">
+            No hay dispositivos registrados.
+          </p>
+        ) : (
+          <div className="devices-grid">
+            {devices.map((device) => {
+              const roomName =
+                rooms.find((room) => room.id === device.spaceId)?.name ??
+                device.spaceId
 
-              <span className={`device-state device-${device.state}`}>
-                {device.state === 'on' ? 'Encendido' : 'Apagado'}
-              </span>
-            </article>
-          ))}
-        </div>
+              const presentation = devicePresentation[device.category]
+
+              return (
+                <DeviceCard
+                  key={device.id}
+                  device={device}
+                  roomName={roomName}
+                  icon={presentation.icon}
+                  categoryLabel={presentation.categoryLabel}
+                  onSetPowerState={setPowerState}
+                />
+              )
+            })}
+          </div>
+        )}
       </section>
 
       <footer className="dashboard-footer">
         <span>HomeLab Smart Home</span>
-        <span>V1 · Datos simulados</span>
+        <span>V1.1 · Control y telemetría simulados</span>
       </footer>
     </main>
   )

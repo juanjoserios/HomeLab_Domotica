@@ -158,4 +158,54 @@ describe("SimulatedTelemetryAdapter", () => {
 
     expect(vi.getTimerCount()).toBe(0);
   });
+  it("should isolate internal measurements from subscriber mutations", () => {
+    const adapter = new SimulatedTelemetryAdapter();
+
+    const firstMeasurements: Measurement[] = [];
+
+    const unsubscribeFirst = adapter.subscribe((measurement) => {
+      firstMeasurements.push(measurement);
+    });
+
+    const firstTemperature = firstMeasurements.find(
+      (measurement) => measurement.id === "measurement-living-temperature",
+    );
+
+    if (!firstTemperature) {
+      throw new Error("Initial temperature measurement not found");
+    }
+
+    // Intentamos modificar una medición recibida.
+    firstTemperature.value = 999;
+
+    const secondMeasurements: Measurement[] = [];
+
+    const unsubscribeSecond = adapter.subscribe((measurement) => {
+      secondMeasurements.push(measurement);
+    });
+
+    const secondTemperature = secondMeasurements.find(
+      (measurement) => measurement.id === "measurement-living-temperature",
+    );
+
+    expect(secondTemperature?.value).toBe(23.8);
+    expect(secondTemperature).not.toBe(firstTemperature);
+
+    // Verificamos que una actualización posterior tampoco conserve
+    // la modificación realizada por el primer suscriptor.
+    vi.advanceTimersByTime(UPDATE_INTERVAL);
+
+    const latestTemperature = secondMeasurements
+      .filter(
+        (measurement) => measurement.id === "measurement-living-temperature",
+      )
+      .at(-1);
+
+    expect(latestTemperature?.value).not.toBe(999);
+
+    unsubscribeFirst();
+    unsubscribeSecond();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

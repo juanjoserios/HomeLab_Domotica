@@ -18,7 +18,7 @@ class SimulatedTelemetryAdapter implements TelemetrySource {
 
     // Entrega las últimas mediciones al nuevo suscriptor.
     for (const measurement of this.measurements) {
-      listener(measurement);
+      listener({ ...measurement });
     }
 
     // El generador se inicia solamente cuando aparece
@@ -84,7 +84,7 @@ class SimulatedTelemetryAdapter implements TelemetrySource {
     // suscriptor se desconecte durante una notificación.
     for (const listener of [...this.listeners]) {
       for (const measurement of this.measurements) {
-        listener(measurement);
+        listener({ ...measurement });
       }
     }
   }
