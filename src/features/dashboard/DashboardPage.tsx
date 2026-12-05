@@ -5,6 +5,7 @@ import {
 
 import { useTelemetry } from '../../app/providers/useTelemetry'
 import { useDevices } from '../../app/providers/useDevices'
+import { useAuth } from '../../app/providers/useAuth'
 
 import {
   getValidMeasurements,
@@ -16,6 +17,13 @@ import DeviceCard from '../devices/DeviceCard'
 import './dashboard.css'
 
 function DashboardPage() {
+  const {
+    user,
+    logout,
+    isLoggingOut,
+    error: authError,
+  } = useAuth()
+
   const { measurements } = useTelemetry()
 
   const {
@@ -92,12 +100,43 @@ function DashboardPage() {
           <p>Panel general de monitoreo y control</p>
         </div>
 
-        <div className="header-status">
-          <span className="status-indicator" />
-          <span>Sistema operativo</span>
-          <span className="simulation-label">SIMULACIÓN</span>
+        <div className="header-actions">
+          <div className="header-status">
+            <span className="status-indicator" />
+            <span>Sistema operativo</span>
+            <span className="simulation-label">SIMULACIÓN</span>
+          </div>
+
+          <div className="dashboard-user">
+            <div className="dashboard-user-information">
+              <span className="dashboard-user-name">
+                {user?.displayName ?? user?.email}
+              </span>
+
+              <span className="dashboard-user-label">
+                Sesión autenticada
+              </span>
+            </div>
+
+            <button
+              className="dashboard-logout-button"
+              type="button"
+              disabled={isLoggingOut}
+              onClick={() => {
+                void logout()
+              }}
+            >
+              {isLoggingOut ? 'Saliendo...' : 'Cerrar sesión'}
+            </button>
+          </div>
         </div>
       </header>
+
+      {authError && (
+        <p className="dashboard-auth-error" role="alert">
+          {authError}
+        </p>
+      )}
 
       <section className="dashboard-overview">
         <div className="section-heading">
