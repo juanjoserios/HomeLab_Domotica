@@ -1,8 +1,7 @@
 import { AuthProvider } from './providers/AuthProvider'
+import { HomeProvider } from './providers/HomeProvider'
+import { HomeDataProvider } from './providers/HomeDataProvider'
 import { useAuth } from './providers/useAuth'
-
-import { TelemetryProvider } from './providers/TelemetryProvider'
-import { DeviceProvider } from './providers/DeviceProvider'
 
 import LoginPage from '../features/auth/LoginPage'
 import DashboardPage from '../features/dashboard/DashboardPage'
@@ -69,11 +68,11 @@ function SessionGate() {
 
   return (
     <div className="app">
-      <TelemetryProvider>
-        <DeviceProvider>
+      <HomeProvider onUnauthorized={retrySession}>
+        <HomeDataProvider onUnauthorized={retrySession}>
           <DashboardPage />
-        </DeviceProvider>
-      </TelemetryProvider>
+        </HomeDataProvider>
+      </HomeProvider>
     </div>
   )
 }

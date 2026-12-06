@@ -252,4 +252,85 @@ describe('AuthProvider', () => {
 
     expect(repository.getSession).toHaveBeenCalledTimes(2)
   })
+
+  it('should remain unauthenticated when login fails', async () => {
+    const repository = createRepository()
+
+    vi.mocked(repository.login).mockRejectedValue(
+      new Error('No se pudo completar el inicio de sesión.'),
+    )
+
+    render(
+      <AuthProvider repository={repository}>
+        <AuthConsumer />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status').textContent)
+        .toBe('unauthenticated')
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Login',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-error').textContent)
+        .toBe('No se pudo completar el inicio de sesión.')
+    })
+
+    expect(screen.getByTestId('auth-status').textContent)
+      .toBe('unauthenticated')
+
+    expect(screen.getByTestId('auth-user').textContent)
+      .toBe('')
+  })
+
+  it('should preserve the authenticated session when logout fails', async () => {
+    const repository = createRepository()
+
+    vi.mocked(repository.getSession)
+      .mockResolvedValue(authenticatedSession)
+
+    vi.mocked(repository.logout).mockRejectedValue(
+      new Error('No se pudo cerrar la sesión en el servidor.'),
+    )
+
+    render(
+      <AuthProvider repository={repository}>
+        <AuthConsumer />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status').textContent)
+        .toBe('authenticated')
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Logout',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-error').textContent)
+        .toBe('No se pudo cerrar la sesión en el servidor.')
+    })
+
+    expect(screen.getByTestId('auth-status').textContent)
+      .toBe('authenticated')
+
+    expect(screen.getByTestId('auth-user').textContent)
+      .toBe('Propietario')
+
+    expect(screen.getByTestId('auth-logout-loading').textContent)
+      .toBe('ready')
+
+    expect(repository.logout).toHaveBeenCalledOnce()
+  })
+
 })

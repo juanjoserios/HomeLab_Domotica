@@ -43,12 +43,18 @@ describe('HttpAuthRepository', () => {
 
     document.cookie =
       'homelab_csrf=; Max-Age=0; path=/'
+
+    document.cookie =
+      '__Host-homelab_csrf=; Max-Age=0; Secure; Path=/'
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
     document.cookie =
       'homelab_csrf=; Max-Age=0; path=/'
+
+    document.cookie =
+      '__Host-homelab_csrf=; Max-Age=0; Secure; Path=/'
   })
 
   it('should recover the authenticated session using cookies', async () => {
@@ -166,4 +172,91 @@ describe('HttpAuthRepository', () => {
 
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('should report network failures as retryable API errors', async () => {
+    fetchMock.mockRejectedValue(
+      new TypeError('Failed to fetch'),
+    )
+
+    await expect(
+      repository.getSession(),
+    ).rejects.toMatchObject({
+      name: 'AuthApiError',
+      status: 0,
+      code: 'network_error',
+    })
+  })
+
+  it('should report server failures without treating them as unauthenticated', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(
+        {
+          error: 'service_unavailable',
+          message: 'Service unavailable.',
+        },
+        503,
+      ),
+    )
+
+    await expect(
+      repository.getSession(),
+    ).rejects.toMatchObject({
+      name: 'AuthApiError',
+      status: 503,
+      code: 'service_unavailable',
+      message: 'El servidor encontró un problema. Intentá nuevamente más tarde.',
+    })
+  })
+
+  it('should reject structurally invalid session responses', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        user: {
+          id: 123,
+          email: 'owner@example.com',
+          displayName: 'Propietario',
+        },
+        expiresAt: '2026-12-12T18:00:00.000Z',
+      }),
+    )
+
+    await expect(
+      repository.getSession(),
+    ).rejects.toMatchObject({
+      name: 'AuthApiError',
+      status: 502,
+      code: 'invalid_response',
+    })
+  })
+
+  it('should prefer the production CSRF cookie when both cookie names exist', async () => {
+    document.cookie =
+      'homelab_csrf=csrf-development-token; path=/'
+
+    document.cookie =
+      '__Host-homelab_csrf=csrf-production-token; Secure; Path=/'
+
+    expect(document.cookie).toContain(
+      '__Host-homelab_csrf=csrf-production-token',
+    )
+
+    fetchMock.mockResolvedValue(
+      new Response(null, {
+        status: 204,
+      }),
+    )
+
+    await repository.logout()
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/logout',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          'x-csrf-token': 'csrf-production-token',
+        }),
+      }),
+    )
+  })
+
 })
