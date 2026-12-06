@@ -9,6 +9,7 @@ import {
 } from 'vitest'
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -102,8 +103,31 @@ function AuthConsumer() {
       >
         Retry
       </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          void retrySession()
+          void retrySession()
+        }}
+      >
+        Retry twice
+      </button>
     </section>
   )
+}
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void
+
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise
+  })
+
+  return {
+    promise,
+    resolve,
+  }
 }
 
 describe('AuthProvider', () => {
@@ -330,6 +354,159 @@ describe('AuthProvider', () => {
     expect(screen.getByTestId('auth-logout-loading').textContent)
       .toBe('ready')
 
+    expect(repository.logout).toHaveBeenCalledOnce()
+  })
+
+
+  it('should ignore a stale session retry after a newer login succeeds', async () => {
+    const repository = createRepository()
+    const pendingRetry = createDeferred<AuthSession | null>()
+
+    vi.mocked(repository.getSession)
+      .mockRejectedValueOnce(
+        new Error('Backend no disponible'),
+      )
+      .mockReturnValueOnce(pendingRetry.promise)
+
+    render(
+      <AuthProvider repository={repository}>
+        <AuthConsumer />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status').textContent)
+        .toBe('unavailable')
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Retry',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status').textContent)
+        .toBe('loading')
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Login',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status').textContent)
+        .toBe('authenticated')
+    })
+
+    await act(async () => {
+      pendingRetry.resolve(null)
+      await pendingRetry.promise
+    })
+
+    expect(screen.getByTestId('auth-status').textContent)
+      .toBe('authenticated')
+
+    expect(screen.getByTestId('auth-user').textContent)
+      .toBe('Propietario')
+  })
+
+  it('should share one session request across concurrent retries', async () => {
+    const repository = createRepository()
+    const pendingRetry = createDeferred<AuthSession | null>()
+
+    vi.mocked(repository.getSession)
+      .mockRejectedValueOnce(
+        new Error('Backend no disponible'),
+      )
+      .mockReturnValueOnce(pendingRetry.promise)
+
+    render(
+      <AuthProvider repository={repository}>
+        <AuthConsumer />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status').textContent)
+        .toBe('unavailable')
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Retry twice',
+      }),
+    )
+
+    expect(repository.getSession).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      pendingRetry.resolve(authenticatedSession)
+      await pendingRetry.promise
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status').textContent)
+        .toBe('authenticated')
+    })
+
+    expect(repository.getSession).toHaveBeenCalledTimes(2)
+  })
+
+
+  it('should not retry session validation while logout is pending', async () => {
+    const repository = createRepository()
+    const pendingLogout = createDeferred<void>()
+
+    vi.mocked(repository.getSession)
+      .mockResolvedValue(authenticatedSession)
+
+    vi.mocked(repository.logout)
+      .mockReturnValue(pendingLogout.promise)
+
+    render(
+      <AuthProvider repository={repository}>
+        <AuthConsumer />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status').textContent)
+        .toBe('authenticated')
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Logout',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-logout-loading').textContent)
+        .toBe('loading')
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Retry twice',
+      }),
+    )
+
+    expect(repository.getSession).toHaveBeenCalledOnce()
+
+    await act(async () => {
+      pendingLogout.resolve(undefined)
+      await pendingLogout.promise
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-status').textContent)
+        .toBe('unauthenticated')
+    })
+
+    expect(repository.getSession).toHaveBeenCalledOnce()
     expect(repository.logout).toHaveBeenCalledOnce()
   })
 

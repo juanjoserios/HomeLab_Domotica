@@ -15,6 +15,8 @@ import { calculateHomeDashboardData } from '../../application/use-cases/calculat
 import HomeSelector from '../homes/HomeSelector'
 import HomeDeviceCard from '../devices/HomeDeviceCard'
 
+import './dashboard.css'
+
 import type {
   HomeMeasurement,
 } from '../../domain/homes/Home'

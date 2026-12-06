@@ -41,7 +41,7 @@ describe('HttpHomeReadRepository', () => {
   it('should retrieve the authenticated user homes', async () => {
     const homes = [
       {
-        homeId: 'home-1',
+        homeId: '00000000-0000-4000-8000-000000000001',
         name: 'Mi hogar',
         timezone: 'America/Argentina/Cordoba',
         role: 'OWNER',
@@ -69,8 +69,8 @@ describe('HttpHomeReadRepository', () => {
   it('should retrieve spaces belonging to a home', async () => {
     const spaces = [
       {
-        id: 'space-1',
-        homeId: 'home-1',
+        id: '00000000-0000-4000-8000-000000000002',
+        homeId: '00000000-0000-4000-8000-000000000001',
         name: 'Living',
         description: null,
       },
@@ -80,12 +80,12 @@ describe('HttpHomeReadRepository', () => {
       jsonResponse({ spaces }),
     )
 
-    const result = await repository.getSpaces('home-1')
+    const result = await repository.getSpaces('00000000-0000-4000-8000-000000000001')
 
     expect(result).toEqual(spaces)
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/homes/home-1/spaces',
+      '/api/homes/00000000-0000-4000-8000-000000000001/spaces',
       expect.objectContaining({
         credentials: 'include',
       }),
@@ -95,8 +95,8 @@ describe('HttpHomeReadRepository', () => {
   it('should retrieve devices with real capabilities and states', async () => {
     const devices = [
       {
-        id: 'device-1',
-        homeId: 'home-1',
+        id: '00000000-0000-4000-8000-000000000003',
+        homeId: '00000000-0000-4000-8000-000000000001',
         spaceId: null,
         spaceName: null,
         deviceKey: 'SENSOR-01',
@@ -109,7 +109,7 @@ describe('HttpHomeReadRepository', () => {
         lastSeenAt: null,
         capabilities: [
           {
-            id: 'capability-1',
+            id: '00000000-0000-4000-8000-000000000004',
             code: 'TEMPERATURE',
             name: 'Temperatura ambiente',
             dataType: 'NUMBER',
@@ -127,7 +127,7 @@ describe('HttpHomeReadRepository', () => {
       jsonResponse({ devices }),
     )
 
-    const result = await repository.getDevices('home-1')
+    const result = await repository.getDevices('00000000-0000-4000-8000-000000000001')
 
     expect(result).toEqual(devices)
 
@@ -140,11 +140,11 @@ describe('HttpHomeReadRepository', () => {
     const responsePayload = {
       measurements: [
         {
-          id: 'measurement-1',
-          homeId: 'home-1',
-          deviceId: 'device-1',
+          id: '1',
+          homeId: '00000000-0000-4000-8000-000000000001',
+          deviceId: '00000000-0000-4000-8000-000000000003',
           deviceName: 'Sensor ambiental',
-          capabilityId: 'capability-1',
+          capabilityId: '00000000-0000-4000-8000-000000000004',
           capabilityCode: 'MOTION_DETECTED',
           capabilityName: 'Movimiento detectado',
           instanceKey: 'default',
@@ -168,7 +168,7 @@ describe('HttpHomeReadRepository', () => {
     )
 
     const result = await repository.getMeasurements(
-      'home-1',
+      '00000000-0000-4000-8000-000000000001',
       {
         limit: 20,
         from: '2026-12-05T00:00:00.000Z',
@@ -180,7 +180,7 @@ describe('HttpHomeReadRepository', () => {
     expect(result.measurements[0]?.value).toBe(true)
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/homes/home-1/measurements?limit=20&from=2026-12-05T00%3A00%3A00.000Z&to=2026-12-05T23%3A59%3A59.999Z',
+      '/api/homes/00000000-0000-4000-8000-000000000001/measurements?limit=20&from=2026-12-05T00%3A00%3A00.000Z&to=2026-12-05T23%3A59%3A59.999Z',
       expect.objectContaining({
         credentials: 'include',
         cache: 'no-store',
@@ -216,7 +216,7 @@ describe('HttpHomeReadRepository', () => {
     )
 
     await expect(
-      repository.getDevices('home-outsider'),
+      repository.getDevices('00000000-0000-4000-8000-000000000005'),
     ).rejects.toThrow(
       'El hogar solicitado no existe o no está disponible para tu usuario.',
     )
@@ -242,7 +242,7 @@ describe('HttpHomeReadRepository', () => {
     )
 
     await expect(
-      repository.getSpaces('home-1'),
+      repository.getSpaces('00000000-0000-4000-8000-000000000001'),
     ).rejects.toThrow(
       'El servidor devolvió una respuesta con formato inválido.',
     )

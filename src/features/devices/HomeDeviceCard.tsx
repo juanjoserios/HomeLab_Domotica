@@ -26,6 +26,29 @@ const CAPABILITY_LABELS: Record<string, string> = {
   ILLUMINANCE: 'Iluminancia',
 }
 
+const DEVICE_STATUS_LABELS: Record<HomeDevice['status'], string> = {
+  ONLINE: 'En línea',
+  OFFLINE: 'Desconectado',
+  UNAVAILABLE: 'No disponible',
+}
+
+const MEASUREMENT_SOURCE_LABELS: Record<
+  HomeMeasurement['source'],
+  string
+> = {
+  SIMULATED: 'Simulado',
+  PHYSICAL: 'Físico',
+}
+
+const MEASUREMENT_QUALITY_LABELS: Record<
+  HomeMeasurement['quality'],
+  string
+> = {
+  VALID: 'Válida',
+  SUSPECT: 'Sospechosa',
+  INVALID: 'Inválida',
+}
+
 function formatCapabilityValue(
   code: string,
   value: unknown,
@@ -93,16 +116,9 @@ function formatTimestamp(value: string): string {
   }
 
   return new Intl.DateTimeFormat('es-AR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
+    dateStyle: 'short',
+    timeStyle: 'medium',
   }).format(date)
-}
-
-const DEVICE_STATUS_LABELS: Record<HomeDevice['status'], string> = {
-  ONLINE: 'En línea',
-  OFFLINE: 'Desconectado',
-  UNAVAILABLE: 'No disponible',
 }
 
 function HomeDeviceCard({
@@ -110,16 +126,6 @@ function HomeDeviceCard({
   spaceName,
   latestMeasurement,
 }: HomeDeviceCardProps) {
-  const sourceLabel =
-    latestMeasurement?.source === 'SIMULATED'
-      ? 'Simulado'
-      : latestMeasurement?.source === 'PHYSICAL'
-        ? 'Físico'
-        : 'Sin telemetría'
-
-  const qualityLabel =
-    latestMeasurement?.quality ?? 'Sin datos'
-
   return (
     <article className="home-device-card">
       <header className="home-device-header">
@@ -141,8 +147,8 @@ function HomeDeviceCard({
 
       <div className="home-device-capabilities">
         {device.capabilities.map((capability) => {
-          const reportedValue =
-            capability.state?.reportedValue
+          const reportedValue = capability.state?.reportedValue
+          const reportedAt = capability.state?.reportedAt
 
           return (
             <div
@@ -161,25 +167,72 @@ function HomeDeviceCard({
                   capability.unit,
                 )}
               </strong>
+
+              {reportedAt && (
+                <time
+                  className="home-device-capability-reported-at"
+                  dateTime={reportedAt}
+                >
+                  Reportado: {formatTimestamp(reportedAt)}
+                </time>
+              )}
             </div>
           )
         })}
       </div>
 
-      <footer className="home-device-footer">
-        <span>Origen: {sourceLabel}</span>
-        <span>Calidad: {qualityLabel}</span>
+      <section
+        className="home-device-observation"
+        aria-label="Última observación de telemetría"
+      >
+        {latestMeasurement ? (
+          <>
+            <div className="home-device-observation-heading">
+              <strong>Última observación registrada</strong>
 
-        {latestMeasurement && (
-          <time dateTime={latestMeasurement.measuredAt}>
-            Última lectura: {formatTimestamp(
-              latestMeasurement.measuredAt,
-            )}
-          </time>
+              <span>
+                Capacidad: {latestMeasurement.capabilityName}
+                {' · '}
+                Instancia: {latestMeasurement.instanceKey}
+              </span>
+            </div>
+
+            <div className="home-device-observation-metadata">
+              <span>
+                Origen: {MEASUREMENT_SOURCE_LABELS[latestMeasurement.source]}
+              </span>
+
+              <span
+                className={`home-device-quality home-device-quality-${latestMeasurement.quality.toLowerCase()}`}
+              >
+                Calidad de la observación:{' '}
+                {MEASUREMENT_QUALITY_LABELS[latestMeasurement.quality]}
+              </span>
+
+              <time dateTime={latestMeasurement.measuredAt}>
+                Medición: {formatTimestamp(latestMeasurement.measuredAt)}
+              </time>
+
+              <time dateTime={latestMeasurement.receivedAt}>
+                Recepción: {formatTimestamp(latestMeasurement.receivedAt)}
+              </time>
+            </div>
+          </>
+        ) : (
+          <div className="home-device-observation-heading">
+            <strong>Sin mediciones registradas</strong>
+          </div>
         )}
+      </section>
 
-        {!latestMeasurement && (
-          <span>Esperando telemetría</span>
+      <footer className="home-device-footer">
+        {device.lastSeenAt ? (
+          <time dateTime={device.lastSeenAt}>
+            Última comunicación registrada:{' '}
+            {formatTimestamp(device.lastSeenAt)}
+          </time>
+        ) : (
+          <span>Sin comunicación registrada</span>
         )}
       </footer>
     </article>

@@ -7,19 +7,9 @@ import type {
   LoginCredentials,
 } from '../../domain/auth/AuthSession'
 
-interface ApiErrorPayload {
-  error?: unknown
-  message?: unknown
-}
-
-interface AuthSessionPayload {
-  user?: {
-    id?: unknown
-    email?: unknown
-    displayName?: unknown
-  }
-  expiresAt?: unknown
-}
+import {
+  authSessionResponseSchema,
+} from './AuthSchemas'
 
 export class AuthApiError extends Error {
   readonly status: number
@@ -37,12 +27,16 @@ export class AuthApiError extends Error {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(
+  value: unknown,
+): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
 function parseAuthSession(payload: unknown): AuthSession {
-  if (!isRecord(payload)) {
+  const result = authSessionResponseSchema.safeParse(payload)
+
+  if (!result.success) {
     throw new AuthApiError(
       'El servidor devolvió una respuesta de sesión inválida.',
       502,
@@ -50,34 +44,13 @@ function parseAuthSession(payload: unknown): AuthSession {
     )
   }
 
-  const session = payload as AuthSessionPayload
-  const user = session.user
-
-  if (
-    !user ||
-    typeof user.id !== 'string' ||
-    typeof user.email !== 'string' ||
-    typeof user.displayName !== 'string' ||
-    typeof session.expiresAt !== 'string'
-  ) {
-    throw new AuthApiError(
-      'El servidor devolvió datos de sesión incompletos.',
-      502,
-      'invalid_response',
-    )
-  }
-
-  return {
-    user: {
-      id: user.id,
-      email: user.email,
-      displayName: user.displayName,
-    },
-    expiresAt: session.expiresAt,
-  }
+  return result.data
 }
 
-function getErrorMessage(status: number, code: string): string {
+function getErrorMessage(
+  status: number,
+  code: string,
+): string {
   if (status === 429) {
     return 'Se alcanzó el límite de intentos. Esperá unos minutos antes de volver a ingresar.'
   }
@@ -118,9 +91,12 @@ async function createApiError(
   let code = 'http_error'
 
   try {
-    const payload = await response.json() as ApiErrorPayload
+    const payload: unknown = await response.json()
 
-    if (typeof payload.error === 'string') {
+    if (
+      isRecord(payload) &&
+      typeof payload.error === 'string'
+    ) {
       code = payload.error
     }
   } catch {
@@ -132,6 +108,20 @@ async function createApiError(
     response.status,
     code,
   )
+}
+
+async function readJsonPayload(
+  response: Response,
+): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch {
+    throw new AuthApiError(
+      'El backend devolvió una respuesta JSON inválida.',
+      502,
+      'invalid_json',
+    )
+  }
 }
 
 function readCsrfCookie(): string | null {
@@ -198,7 +188,7 @@ export default class HttpAuthRepository implements AuthRepository {
       throw await createApiError(response)
     }
 
-    const payload: unknown = await response.json()
+    const payload = await readJsonPayload(response)
 
     return parseAuthSession(payload)
   }
@@ -219,7 +209,7 @@ export default class HttpAuthRepository implements AuthRepository {
       throw await createApiError(response)
     }
 
-    const payload: unknown = await response.json()
+    const payload = await readJsonPayload(response)
 
     return parseAuthSession(payload)
   }

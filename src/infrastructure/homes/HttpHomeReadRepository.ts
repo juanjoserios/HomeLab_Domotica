@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 import type {
   HomeReadRepository,
 } from '../../application/ports/HomeReadRepository'
@@ -9,6 +11,13 @@ import type {
   HomeSpace,
   HomeSummary,
 } from '../../domain/homes/Home'
+
+import {
+  homeDevicesResponseSchema,
+  homeMeasurementsResponseSchema,
+  homeSpacesResponseSchema,
+  homeSummariesResponseSchema,
+} from './HomeReadSchemas'
 
 interface ApiErrorPayload {
   error?: unknown
@@ -37,58 +46,22 @@ function isRecord(
   return typeof value === 'object' && value !== null
 }
 
-function readArray<T>(
+function parsePayload<TSchema extends z.ZodType>(
+  schema: TSchema,
   payload: unknown,
-  property: string,
-): T[] {
-  if (
-    !isRecord(payload) ||
-    !Array.isArray(payload[property])
-  ) {
+  errorMessage: string,
+): z.output<TSchema> {
+  const result = schema.safeParse(payload)
+
+  if (!result.success) {
     throw new HomeReadApiError(
-      'El servidor devolvió una respuesta con formato inválido.',
+      errorMessage,
       502,
       'invalid_response',
     )
   }
 
-  return payload[property] as T[]
-}
-
-function readMeasurements(
-  payload: unknown,
-): HomeMeasurementResult {
-  if (!isRecord(payload)) {
-    throw new HomeReadApiError(
-      'El servidor devolvió una respuesta de mediciones inválida.',
-      502,
-      'invalid_response',
-    )
-  }
-
-  const measurements = payload.measurements
-  const pagination = payload.pagination
-
-  if (
-    !Array.isArray(measurements) ||
-    !isRecord(pagination) ||
-    typeof pagination.limit !== 'number' ||
-    typeof pagination.returned !== 'number'
-  ) {
-    throw new HomeReadApiError(
-      'El servidor devolvió datos de mediciones incompletos.',
-      502,
-      'invalid_response',
-    )
-  }
-
-  return {
-    measurements: measurements as HomeMeasurementResult['measurements'],
-    pagination: {
-      limit: pagination.limit,
-      returned: pagination.returned,
-    },
-  }
+  return result.data
 }
 
 function getErrorMessage(
@@ -127,10 +100,13 @@ async function createApiError(
   let code = 'http_error'
 
   try {
-    const payload = await response.json() as ApiErrorPayload
+    const payload: unknown = await response.json()
 
-    if (typeof payload.error === 'string') {
-      code = payload.error
+    if (
+      isRecord(payload) &&
+      typeof (payload as ApiErrorPayload).error === 'string'
+    ) {
+      code = (payload as ApiErrorPayload).error as string
     }
   } catch {
     // La respuesta puede no contener JSON.
@@ -190,7 +166,11 @@ export default class HttpHomeReadRepository
   async getHomes(): Promise<HomeSummary[]> {
     const payload = await this.getPayload('/api/homes')
 
-    return readArray<HomeSummary>(payload, 'homes')
+    return parsePayload(
+      homeSummariesResponseSchema,
+      payload,
+      'El servidor devolvió una respuesta con formato inválido.',
+    ).homes
   }
 
   async getSpaces(
@@ -200,7 +180,11 @@ export default class HttpHomeReadRepository
       `/api/homes/${encodeURIComponent(homeId)}/spaces`,
     )
 
-    return readArray<HomeSpace>(payload, 'spaces')
+    return parsePayload(
+      homeSpacesResponseSchema,
+      payload,
+      'El servidor devolvió una respuesta con formato inválido.',
+    ).spaces
   }
 
   async getDevices(
@@ -210,7 +194,11 @@ export default class HttpHomeReadRepository
       `/api/homes/${encodeURIComponent(homeId)}/devices`,
     )
 
-    return readArray<HomeDevice>(payload, 'devices')
+    return parsePayload(
+      homeDevicesResponseSchema,
+      payload,
+      'El servidor devolvió una respuesta con formato inválido.',
+    ).devices
   }
 
   async getMeasurements(
@@ -239,6 +227,10 @@ export default class HttpHomeReadRepository
 
     const payload = await this.getPayload(path)
 
-    return readMeasurements(payload)
+    return parsePayload(
+      homeMeasurementsResponseSchema,
+      payload,
+      'El servidor devolvió datos de mediciones incompletos.',
+    )
   }
 }

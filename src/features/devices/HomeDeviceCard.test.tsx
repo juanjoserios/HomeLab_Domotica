@@ -36,7 +36,7 @@ const device: HomeDevice = {
   firmwareVersion: null,
   protocolVersion: '2',
   status: 'ONLINE',
-  lastSeenAt: '2026-12-06T01:00:00.000Z',
+  lastSeenAt: '2026-12-06T01:00:01.000Z',
   capabilities: [
     {
       id: 'cap-temperature',
@@ -51,7 +51,7 @@ const device: HomeDevice = {
         desiredValue: null,
         reportedValue: 26,
         reportedAt: '2026-12-06T01:00:00.000Z',
-        updatedAt: '2026-12-06T01:00:00.000Z',
+        updatedAt: '2026-12-06T01:00:01.000Z',
       },
     },
     {
@@ -67,7 +67,7 @@ const device: HomeDevice = {
         desiredValue: 30,
         reportedValue: 24,
         reportedAt: '2026-12-06T01:00:00.000Z',
-        updatedAt: '2026-12-06T01:00:00.000Z',
+        updatedAt: '2026-12-06T01:00:01.000Z',
       },
     },
     {
@@ -83,7 +83,7 @@ const device: HomeDevice = {
         desiredValue: null,
         reportedValue: 'AUTO',
         reportedAt: '2026-12-06T01:00:00.000Z',
-        updatedAt: '2026-12-06T01:00:00.000Z',
+        updatedAt: '2026-12-06T01:00:01.000Z',
       },
     },
     {
@@ -99,7 +99,7 @@ const device: HomeDevice = {
         desiredValue: null,
         reportedValue: 'ACTIVE',
         reportedAt: '2026-12-06T01:00:00.000Z',
-        updatedAt: '2026-12-06T01:00:00.000Z',
+        updatedAt: '2026-12-06T01:00:01.000Z',
       },
     },
     {
@@ -115,7 +115,7 @@ const device: HomeDevice = {
         desiredValue: null,
         reportedValue: true,
         reportedAt: '2026-12-06T01:00:00.000Z',
-        updatedAt: '2026-12-06T01:00:00.000Z',
+        updatedAt: '2026-12-06T01:00:01.000Z',
       },
     },
   ],
@@ -134,13 +134,13 @@ const latestMeasurement: HomeMeasurement = {
   value: 26,
   unit: '°C',
   measuredAt: '2026-12-06T01:00:00.000Z',
-  receivedAt: '2026-12-06T01:00:00.010Z',
+  receivedAt: '2026-12-06T01:00:01.000Z',
   source: 'SIMULATED',
   quality: 'VALID',
 }
 
 describe('HomeDeviceCard', () => {
-  it('muestra los estados reportados y el origen de la telemetría', () => {
+  it('muestra los estados reportados y la información de la última observación', () => {
     render(
       <HomeDeviceCard
         device={device}
@@ -156,8 +156,28 @@ describe('HomeDeviceCard', () => {
     expect(screen.getByText('Automático')).toBeInTheDocument()
     expect(screen.getByText('Activo')).toBeInTheDocument()
     expect(screen.getByText('Encendido')).toBeInTheDocument()
+
+    expect(screen.getByText('Última observación registrada'))
+      .toBeInTheDocument()
+
+    expect(
+      screen.getByText(
+        'Capacidad: Temperatura ambiente · Instancia: default',
+      ),
+    ).toBeInTheDocument()
+
     expect(screen.getByText('Origen: Simulado')).toBeInTheDocument()
-    expect(screen.getByText('Calidad: VALID')).toBeInTheDocument()
+    expect(
+      screen.getByText('Calidad de la observación: Válida'),
+    ).toBeInTheDocument()
+
+    expect(screen.getByText(/Medición:/)).toBeInTheDocument()
+    expect(screen.getByText(/Recepción:/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Última comunicación registrada:/),
+    ).toBeInTheDocument()
+
+    expect(screen.getAllByText(/Reportado:/)).toHaveLength(5)
   })
 
   it('no presenta desiredValue como si fuera un estado reportado', () => {
@@ -186,7 +206,13 @@ describe('HomeDeviceCard', () => {
 
     expect(screen.getByText('Sin dato')).toBeInTheDocument()
     expect(screen.queryByText('30 °C')).not.toBeInTheDocument()
-    expect(screen.getByText('Esperando telemetría')).toBeInTheDocument()
+    expect(screen.getByText('Sin mediciones registradas'))
+      .toBeInTheDocument()
+
+    expect(screen.getByText(/Última comunicación registrada:/))
+      .toBeInTheDocument()
+
+    expect(screen.queryByText(/Reportado:/)).not.toBeInTheDocument()
   })
 
   it('identifica un dispositivo desconectado', () => {
@@ -199,5 +225,55 @@ describe('HomeDeviceCard', () => {
     )
 
     expect(screen.getByText('Desconectado')).toBeInTheDocument()
+  })
+
+  it('atribuye la calidad a la observación específica y no a todas las capacidades', () => {
+    const invalidMeasurement: HomeMeasurement = {
+      ...latestMeasurement,
+      capabilityName: 'Temperatura ambiente',
+      instanceKey: 'sensor-a',
+      source: 'PHYSICAL',
+      quality: 'INVALID',
+    }
+
+    render(
+      <HomeDeviceCard
+        device={device}
+        spaceName="Laboratorio CTRL-HL01"
+        latestMeasurement={invalidMeasurement}
+      />,
+    )
+
+    expect(
+      screen.getByText('Capacidad: Temperatura ambiente · Instancia: sensor-a'),
+    ).toBeInTheDocument()
+
+    expect(screen.getByText('Origen: Físico')).toBeInTheDocument()
+
+    expect(
+      screen.getByText('Calidad de la observación: Inválida'),
+    ).toBeInTheDocument()
+
+    // Los estados reportados se muestran por separado de la calidad
+    // de esta observación concreta.
+    expect(screen.getByText('26 °C')).toBeInTheDocument()
+    expect(screen.getByText('24 °C')).toBeInTheDocument()
+  })
+
+  it('informa cuando el backend todavía no registró una comunicación', () => {
+    render(
+      <HomeDeviceCard
+        device={{
+          ...device,
+          lastSeenAt: null,
+        }}
+        spaceName="Laboratorio CTRL-HL01"
+        latestMeasurement={null}
+      />,
+    )
+
+    expect(
+      screen.getByText('Sin comunicación registrada'),
+    ).toBeInTheDocument()
   })
 })

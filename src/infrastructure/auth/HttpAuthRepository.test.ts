@@ -13,7 +13,7 @@ import HttpAuthRepository from './HttpAuthRepository'
 
 const authenticatedSession = {
   user: {
-    id: 'user-1',
+    id: '00000000-0000-4000-8000-000000000001',
     email: 'owner@example.com',
     displayName: 'Propietario',
   },
@@ -257,6 +257,137 @@ describe('HttpAuthRepository', () => {
         }),
       }),
     )
+  })
+
+
+  it('should reject session responses with malformed UUIDs', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        ...authenticatedSession,
+        user: {
+          ...authenticatedSession.user,
+          id: 'user-1',
+        },
+      }),
+    )
+
+    await expect(
+      repository.getSession(),
+    ).rejects.toMatchObject({
+      status: 502,
+      code: 'invalid_response',
+    })
+  })
+
+  it('should reject session responses with invalid email addresses', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        ...authenticatedSession,
+        user: {
+          ...authenticatedSession.user,
+          email: 'correo-invalido',
+        },
+      }),
+    )
+
+    await expect(
+      repository.getSession(),
+    ).rejects.toMatchObject({
+      status: 502,
+      code: 'invalid_response',
+    })
+  })
+
+  it('should reject session responses with blank display names', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        ...authenticatedSession,
+        user: {
+          ...authenticatedSession.user,
+          displayName: '   ',
+        },
+      }),
+    )
+
+    await expect(
+      repository.getSession(),
+    ).rejects.toMatchObject({
+      status: 502,
+      code: 'invalid_response',
+    })
+  })
+
+  it('should reject session responses with invalid expiration dates', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        ...authenticatedSession,
+        expiresAt: 'fecha-invalida',
+      }),
+    )
+
+    await expect(
+      repository.getSession(),
+    ).rejects.toMatchObject({
+      status: 502,
+      code: 'invalid_response',
+    })
+  })
+
+  it('should reject successful session responses containing unexpected fields', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        ...authenticatedSession,
+        unexpected: true,
+      }),
+    )
+
+    await expect(
+      repository.getSession(),
+    ).rejects.toMatchObject({
+      status: 502,
+      code: 'invalid_response',
+    })
+  })
+
+  it('should translate malformed successful session JSON into an API error', async () => {
+    fetchMock.mockResolvedValue(
+      new Response('{ invalid json', {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+        },
+      }),
+    )
+
+    await expect(
+      repository.getSession(),
+    ).rejects.toMatchObject({
+      name: 'AuthApiError',
+      status: 502,
+      code: 'invalid_json',
+    })
+  })
+
+  it('should translate malformed successful login JSON into an API error', async () => {
+    fetchMock.mockResolvedValue(
+      new Response('{ invalid json', {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+        },
+      }),
+    )
+
+    await expect(
+      repository.login({
+        email: 'owner@example.com',
+        password: 'test-password',
+      }),
+    ).rejects.toMatchObject({
+      name: 'AuthApiError',
+      status: 502,
+      code: 'invalid_json',
+    })
   })
 
 })
