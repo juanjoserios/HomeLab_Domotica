@@ -10,6 +10,10 @@ import {
   useHomeData,
 } from '../../app/providers/useHomeData'
 
+import {
+  useHomeDeviceCommands,
+} from '../../app/providers/useHomeDeviceCommands'
+
 import { calculateHomeDashboardData } from '../../application/use-cases/calculateHomeDashboardData'
 
 import HomeSelector from '../homes/HomeSelector'
@@ -49,6 +53,27 @@ function formatMeasurement(
   }).format(measurement.value)
 
   return `${value}${measurement.unit ? ` ${measurement.unit}` : ''}`
+}
+
+type RoomSensorStatus = "INVALID" | "UNAVAILABLE";
+
+function formatRoomMeasurement(
+  measurement: HomeMeasurement | undefined,
+  status: RoomSensorStatus | null | undefined,
+): string {
+  if (measurement) {
+    return formatMeasurement(measurement);
+  }
+
+  if (status === "UNAVAILABLE") {
+    return "Sin comunicación";
+  }
+
+  if (status === "INVALID") {
+    return "Inválida";
+  }
+
+  return "--";
 }
 
 function formatTimestamp(value: string | null): string {
@@ -93,8 +118,15 @@ function DashboardPage() {
   } = useHomeData()
 
   const {
+    operationsByDevice,
+    executeCommand,
+    clearOperation,
+  } = useHomeDeviceCommands()
+
+  const {
     latestBySpaceCapability,
     latestByDevice,
+    sensorStatusBySpace,
     metrics,
   } = calculateHomeDashboardData(measurements, devices)
 
@@ -286,7 +318,7 @@ function DashboardPage() {
         <div className="section-heading">
           <div>
             <h2>Ambientes</h2>
-            <p>Espacios registrados y sus últimas mediciones válidas</p>
+            <p>Espacios registrados, mediciones válidas y estado de sensores</p>
           </div>
         </div>
 
@@ -311,6 +343,31 @@ function DashboardPage() {
                   `${space.id}:HUMIDITY`,
                 )
 
+              const sensorStatus =
+                sensorStatusBySpace.get(space.id)
+
+              const temperatureStatus =
+                sensorStatus?.temperature
+
+              const humidityStatus =
+                sensorStatus?.humidity
+
+              const hasSensorIssue = Boolean(
+                temperatureStatus || humidityStatus,
+              )
+
+              const hasValidMeasurement = Boolean(
+                temperature || humidity,
+              )
+
+              const roomStatusLabel = hasSensorIssue
+                ? hasValidMeasurement
+                  ? 'Datos parciales'
+                  : 'Revisar sensor'
+                : hasValidMeasurement
+                  ? 'Con datos'
+                  : 'Sin mediciones'
+
               return (
                 <article
                   className="room-card"
@@ -322,16 +379,26 @@ function DashboardPage() {
                     <h3>{space.name}</h3>
 
                     <p>
-                      Temperatura {formatMeasurement(temperature)}
+                      Temperatura{' '}
+                      {formatRoomMeasurement(
+                        temperature,
+                        temperatureStatus,
+                      )}
                       {' · '}
-                      Humedad {formatMeasurement(humidity)}
+                      Humedad{' '}
+                      {formatRoomMeasurement(
+                        humidity,
+                        humidityStatus,
+                      )}
                     </p>
                   </div>
 
-                  <span className="room-status">
-                    {temperature || humidity
-                      ? 'Con datos'
-                      : 'Sin mediciones'}
+                  <span
+                    className={`room-status ${
+                      hasSensorIssue ? 'room-status-warning' : ''
+                    }`}
+                  >
+                    {roomStatusLabel}
                   </span>
                 </article>
               )
@@ -376,6 +443,11 @@ function DashboardPage() {
                   latestMeasurement={
                     latestByDevice.get(device.id) ?? null
                   }
+                  commandOperation={
+                    operationsByDevice[device.id] ?? null
+                  }
+                  onCommand={(command) => executeCommand(device.id, command)}
+                  onClearCommand={() => clearOperation(device.id)}
                 />
               )
             })}

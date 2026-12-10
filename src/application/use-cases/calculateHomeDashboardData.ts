@@ -3,6 +3,15 @@ import type {
   HomeMeasurement,
 } from "../../domain/homes/Home";
 
+export type HomeSpaceSensorStatus =
+  | "INVALID"
+  | "UNAVAILABLE";
+
+export interface HomeSpaceSensorHealth {
+  temperature: HomeSpaceSensorStatus | null;
+  humidity: HomeSpaceSensorStatus | null;
+}
+
 export interface HomeDashboardMetrics {
   averageTemperature: number | null;
   averageHumidity: number | null;
@@ -14,7 +23,64 @@ export interface HomeDashboardData {
   latestByCapabilityInstance: Map<string, HomeMeasurement>;
   latestBySpaceCapability: Map<string, HomeMeasurement>;
   latestByDevice: Map<string, HomeMeasurement>;
+  sensorStatusBySpace: Map<string, HomeSpaceSensorHealth>;
   metrics: HomeDashboardMetrics;
+}
+
+type EnvironmentalCapability = "TEMPERATURE" | "HUMIDITY";
+
+function getReportedBoolean(
+  device: HomeDevice,
+  capabilityCode: string,
+): boolean | null {
+  const capability = device.capabilities.find(
+    (item) => item.code === capabilityCode,
+  );
+
+  const value = capability?.state?.reportedValue;
+
+  return typeof value === "boolean" ? value : null;
+}
+
+function getSensorStatus(
+  device: HomeDevice,
+  capability: EnvironmentalCapability,
+): HomeSpaceSensorStatus | null {
+  if (
+    getReportedBoolean(
+      device,
+      "SENSOR_COMMUNICATION_AVAILABLE",
+    ) === false
+  ) {
+    return "UNAVAILABLE";
+  }
+
+  const validityCode =
+    capability === "TEMPERATURE"
+      ? "TEMPERATURE_VALID"
+      : "HUMIDITY_VALID";
+
+  if (getReportedBoolean(device, validityCode) === false) {
+    return "INVALID";
+  }
+
+  // Compatibilidad con dispositivos que todavía no reportan estos flags.
+  return null;
+}
+
+function combineSensorStatuses(
+  current: HomeSpaceSensorStatus | null,
+  next: HomeSpaceSensorStatus | null,
+): HomeSpaceSensorStatus | null {
+  if (current === "UNAVAILABLE" || next === "UNAVAILABLE") {
+    return "UNAVAILABLE";
+  }
+
+  if (current === "INVALID" || next === "INVALID") {
+    return "INVALID";
+  }
+
+  return null;
 }
 
 function getLatestMeasurementMap(
@@ -90,28 +156,99 @@ export function calculateHomeDashboardData(
   measurements: readonly HomeMeasurement[],
   devices: readonly HomeDevice[],
 ): HomeDashboardData {
+  const sensorStatusByDevice = new Map(
+    devices.map((device) => [
+      device.id,
+      {
+        temperature: getSensorStatus(device, "TEMPERATURE"),
+        humidity: getSensorStatus(device, "HUMIDITY"),
+      },
+    ]),
+  );
+
+  const sensorStatusBySpace = new Map<
+    string,
+    HomeSpaceSensorHealth
+  >();
+
+  for (const device of devices) {
+    if (!device.spaceId) {
+      continue;
+    }
+
+    const status = sensorStatusByDevice.get(device.id);
+
+    if (
+      !status ||
+      (!status.temperature && !status.humidity)
+    ) {
+      continue;
+    }
+
+    const current = sensorStatusBySpace.get(device.spaceId) ?? {
+      temperature: null,
+      humidity: null,
+    };
+
+    sensorStatusBySpace.set(device.spaceId, {
+      temperature: combineSensorStatuses(
+        current.temperature,
+        status.temperature,
+      ),
+      humidity: combineSensorStatuses(
+        current.humidity,
+        status.humidity,
+      ),
+    });
+  }
+
   const validMeasurements = measurements.filter(
     (measurement) => measurement.quality === "VALID",
   );
 
-  // Cada instancia de capacidad conserva su propia última lectura.
+  // Se excluyen las lecturas ambientales anteriores cuando el estado
+  // actual del dispositivo informa que el sensor no es utilizable.
+  // No se elimina ninguna observación histórica del conjunto recibido.
+  const currentValidMeasurements = validMeasurements.filter(
+    (measurement) => {
+      if (
+        measurement.capabilityCode !== "TEMPERATURE" &&
+        measurement.capabilityCode !== "HUMIDITY"
+      ) {
+        return true;
+      }
+
+      const status = sensorStatusByDevice.get(
+        measurement.deviceId,
+      );
+
+      if (!status) {
+        return true;
+      }
+
+      if (measurement.capabilityCode === "TEMPERATURE") {
+        return status.temperature === null;
+      }
+
+      return status.humidity === null;
+    },
+  );
+
   const latestByCapabilityInstance = getLatestMeasurementMap(
-    validMeasurements,
+    currentValidMeasurements,
     (measurement) =>
       `${measurement.deviceId}:${measurement.capabilityId}:${measurement.instanceKey}`,
   );
 
-  // En cada ambiente se conserva la última lectura válida por capacidad.
   const latestBySpaceCapability = getLatestMeasurementMap(
-    validMeasurements,
+    currentValidMeasurements,
     (measurement) =>
       measurement.spaceIdAtMeasurement
         ? `${measurement.spaceIdAtMeasurement}:${measurement.capabilityCode}`
         : null,
   );
 
-  // Este mapa incluye cualquier calidad para informar la última telemetría
-  // recibida de cada dispositivo, igual que en la implementación anterior.
+  // Incluye cualquier calidad: representa la última observación recibida.
   const latestByDevice = getLatestMeasurementMap(
     measurements,
     (measurement) => measurement.deviceId,
@@ -140,6 +277,7 @@ export function calculateHomeDashboardData(
     latestByCapabilityInstance,
     latestBySpaceCapability,
     latestByDevice,
+    sensorStatusBySpace,
     metrics,
   };
 }

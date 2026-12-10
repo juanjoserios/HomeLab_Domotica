@@ -51,6 +51,29 @@ function createDevice(
   };
 }
 
+function createBooleanCapability(
+  id: string,
+  code: string,
+  reportedValue: boolean,
+): HomeDevice["capabilities"][number] {
+  return {
+    id,
+    code,
+    name: code,
+    dataType: "BOOLEAN",
+    unit: null,
+    isControllable: false,
+    instanceKey: "default",
+    config: {},
+    state: {
+      desiredValue: null,
+      reportedValue,
+      reportedAt: "2026-12-06T10:00:00.000Z",
+      updatedAt: "2026-12-06T10:00:01.000Z",
+    },
+  };
+}
+
 describe("calculateHomeDashboardData", () => {
   it("calcula promedios y potencia usando la última lectura de cada instancia", () => {
     const measurements = [
@@ -327,4 +350,188 @@ describe("calculateHomeDashboardData", () => {
 
     expect(result.metrics.averageTemperature).toBe(20);
   });
+
+  it("excluye temperatura inválida y conserva humedad válida", () => {
+    const measurements = [
+      createMeasurement({
+        id: "temperature-reading",
+        value: 25,
+      }),
+      createMeasurement({
+        id: "humidity-reading",
+        capabilityId: "humidity-1",
+        capabilityCode: "HUMIDITY",
+        value: 40,
+        unit: "%",
+      }),
+    ];
+
+    const device = createDevice({
+      capabilities: [
+        createBooleanCapability(
+          "communication",
+          "SENSOR_COMMUNICATION_AVAILABLE",
+          true,
+        ),
+        createBooleanCapability(
+          "temperature-valid",
+          "TEMPERATURE_VALID",
+          false,
+        ),
+        createBooleanCapability(
+          "humidity-valid",
+          "HUMIDITY_VALID",
+          true,
+        ),
+      ],
+    });
+
+    const result = calculateHomeDashboardData(
+      measurements,
+      [device],
+    );
+
+    expect(
+      result.latestByCapabilityInstance.has(
+        "device-1:capability-1:default",
+      ),
+    ).toBe(false);
+
+    expect(
+      result.latestByCapabilityInstance.get(
+        "device-1:humidity-1:default",
+      )?.value,
+    ).toBe(40);
+
+    expect(result.metrics.averageTemperature).toBeNull();
+    expect(result.metrics.averageHumidity).toBe(40);
+
+    expect(
+      result.sensorStatusBySpace.get("living-room"),
+    ).toEqual({
+      temperature: "INVALID",
+      humidity: null,
+    });
+  });
+
+  it("excluye humedad inválida y conserva temperatura válida", () => {
+    const measurements = [
+      createMeasurement({
+        id: "temperature-reading",
+        value: 25,
+      }),
+      createMeasurement({
+        id: "humidity-reading",
+        capabilityId: "humidity-1",
+        capabilityCode: "HUMIDITY",
+        value: 40,
+        unit: "%",
+      }),
+    ];
+
+    const device = createDevice({
+      capabilities: [
+        createBooleanCapability(
+          "communication",
+          "SENSOR_COMMUNICATION_AVAILABLE",
+          true,
+        ),
+        createBooleanCapability(
+          "temperature-valid",
+          "TEMPERATURE_VALID",
+          true,
+        ),
+        createBooleanCapability(
+          "humidity-valid",
+          "HUMIDITY_VALID",
+          false,
+        ),
+      ],
+    });
+
+    const result = calculateHomeDashboardData(
+      measurements,
+      [device],
+    );
+
+    expect(
+      result.latestByCapabilityInstance.get(
+        "device-1:capability-1:default",
+      )?.value,
+    ).toBe(25);
+
+    expect(
+      result.latestByCapabilityInstance.has(
+        "device-1:humidity-1:default",
+      ),
+    ).toBe(false);
+
+    expect(result.metrics.averageTemperature).toBe(25);
+    expect(result.metrics.averageHumidity).toBeNull();
+
+    expect(
+      result.sensorStatusBySpace.get("living-room"),
+    ).toEqual({
+      temperature: null,
+      humidity: "INVALID",
+    });
+  });
+
+  it("invalida ambas mediciones cuando se pierde la comunicación con el sensor", () => {
+    const measurements = [
+      createMeasurement({
+        id: "temperature-reading",
+        value: 25,
+      }),
+      createMeasurement({
+        id: "humidity-reading",
+        capabilityId: "humidity-1",
+        capabilityCode: "HUMIDITY",
+        value: 40,
+        unit: "%",
+      }),
+    ];
+
+    const device = createDevice({
+      capabilities: [
+        createBooleanCapability(
+          "communication",
+          "SENSOR_COMMUNICATION_AVAILABLE",
+          false,
+        ),
+        createBooleanCapability(
+          "temperature-valid",
+          "TEMPERATURE_VALID",
+          true,
+        ),
+        createBooleanCapability(
+          "humidity-valid",
+          "HUMIDITY_VALID",
+          true,
+        ),
+      ],
+    });
+
+    const result = calculateHomeDashboardData(
+      measurements,
+      [device],
+    );
+
+    expect(result.latestByCapabilityInstance.size).toBe(0);
+    expect(result.latestBySpaceCapability.size).toBe(0);
+    expect(result.metrics.averageTemperature).toBeNull();
+    expect(result.metrics.averageHumidity).toBeNull();
+
+    expect(
+      result.sensorStatusBySpace.get("living-room"),
+    ).toEqual({
+      temperature: "UNAVAILABLE",
+      humidity: "UNAVAILABLE",
+    });
+
+    expect(
+      result.latestByDevice.get("device-1")?.id,
+    ).toBe("temperature-reading");
+  });
+
 });

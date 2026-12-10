@@ -179,6 +179,10 @@
   color: var(--color-text-muted);
 }
 
+.room-status-warning {
+  color: var(--color-warning);
+}
+
 .dashboard-footer {
   display: flex;
   justify-content: space-between;
@@ -721,4 +725,160 @@
   .home-device-card {
     padding: 15px;
   }
+}
+
+/* Controles reales de dispositivos HomeLab */
+.home-device-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.home-device-controls-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.home-device-controls-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.home-device-controls-heading strong {
+  color: var(--color-text-primary);
+  font-size: 12px;
+}
+
+.home-device-controls-heading span,
+.home-device-control-label,
+.home-device-control-hint {
+  color: var(--color-text-secondary);
+  font-size: 10px;
+}
+
+.home-device-command-busy {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.home-device-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-device-control-label {
+  font-weight: 700;
+}
+
+.home-device-control-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-device-control-actions input {
+  width: 120px;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.home-device-control-button {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-device-control-button.is-selected {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.home-device-control-button.is-primary {
+  border-color: var(--color-border);
+  font-weight: 700;
+}
+
+.home-device-control-button:disabled,
+.home-device-control-actions input:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.home-device-control-hint {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.home-device-control-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 10px;
+}
+
+.home-device-command-feedback {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-elevated);
+}
+
+.home-device-command-feedback strong {
+  font-size: 11px;
+}
+
+.home-device-command-feedback p {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.home-device-command-acknowledged strong {
+  color: var(--color-success);
+}
+
+.home-device-command-failed strong,
+.home-device-command-error strong {
+  color: var(--color-danger);
+}
+
+.home-device-command-unknown strong,
+.home-device-command-timeout strong {
+  color: var(--color-warning);
+}
+
+.home-device-command-clear {
+  flex-shrink: 0;
+  padding: 4px 7px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
 }

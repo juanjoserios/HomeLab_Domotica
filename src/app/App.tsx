@@ -1,6 +1,7 @@
 import { AuthProvider } from './providers/AuthProvider'
 import { HomeProvider } from './providers/HomeProvider'
 import { HomeDataProvider } from './providers/HomeDataProvider'
+import { HomeDeviceCommandProvider } from './providers/HomeDeviceCommandProvider'
 import { useAuth } from './providers/useAuth'
 
 import LoginPage from '../features/auth/LoginPage'
@@ -70,7 +71,9 @@ function SessionGate() {
     <div className="app">
       <HomeProvider onUnauthorized={retrySession}>
         <HomeDataProvider onUnauthorized={retrySession}>
-          <DashboardPage />
+          <HomeDeviceCommandProvider onUnauthorized={retrySession}>
+            <DashboardPage />
+          </HomeDeviceCommandProvider>
         </HomeDataProvider>
       </HomeProvider>
     </div>

@@ -1,3 +1,5 @@
+import { readCsrfToken } from '../http/readCsrfToken'
+
 import type {
   AuthRepository,
 } from '../../application/ports/AuthRepository'
@@ -124,33 +126,6 @@ async function readJsonPayload(
   }
 }
 
-function readCsrfCookie(): string | null {
-  const cookieNames = [
-    '__Host-homelab_csrf',
-    'homelab_csrf',
-  ]
-
-  for (const name of cookieNames) {
-    const prefix = `${name}=`
-
-    const cookie = document.cookie
-      .split(';')
-      .map((part) => part.trim())
-      .find((part) => part.startsWith(prefix))
-
-    if (cookie) {
-      const value = cookie.slice(prefix.length)
-
-      try {
-        return decodeURIComponent(value)
-      } catch {
-        return value
-      }
-    }
-  }
-
-  return null
-}
 
 export default class HttpAuthRepository implements AuthRepository {
   private async request(
@@ -215,7 +190,7 @@ export default class HttpAuthRepository implements AuthRepository {
   }
 
   async logout(): Promise<void> {
-    const csrfToken = readCsrfCookie()
+    const csrfToken = readCsrfToken()
 
     if (!csrfToken) {
       throw new AuthApiError(
